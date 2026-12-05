@@ -1,8 +1,8 @@
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RotateCcw } from "lucide-react";
-import { createCityResolver, filterRoster, groupCities, type CityRow } from "@/lib/roster-cities";
+import { cityKey, createCityResolver, filterRoster, groupCities, type CityRow } from "@/lib/roster-cities";
 const SpainRosterMap = lazy(() => import("@/components/SpainRosterMap"));
 import crowd from "@/assets/booking-crowd.jpg";
 import { supabase } from "@/integrations/supabase/client";
@@ -57,11 +57,20 @@ function BookingPage() {
     return () => { active = false; };
   }, []);
   const resolve = useMemo(() => createCityResolver(cityRows), [cityRows]);
-  const cities = useMemo(() => groupCities(artists ?? [], resolve), [artists, resolve]);
-  const list = filterRoster(artists ?? [], filter, city, resolve);
-  const selectedCity = cities.find((c) => c.key === city);
+  const allCities = useMemo(() => groupCities(artists ?? [], resolve), [artists, resolve]);
+  const styled = useMemo(() => filterRoster(artists ?? [], filter, "", resolve), [artists, filter, resolve]);
+  const cities = useMemo(() => groupCities(styled, resolve), [styled, resolve]);
+  const keys = city ? city.split("|") : [];
+  const list = keys.length ? styled.filter((a) => keys.includes(cityKey(a.city, resolve))) : styled;
+  const selectedNames = keys.map((k) => allCities.find((c) => c.key === k)?.name ?? k);
+  const selectedLabel = selectedNames.join(", ");
+  const selectedCity = keys.length ? { name: selectedLabel } : undefined;
+  const panelRef = useRef<HTMLDivElement>(null);
   const reset = () => { setCity(""); setFilter("Todos"); setResetKey((key) => key + 1); };
-  const selectCity = (key: string) => { setCity(key); setFilter("Todos"); };
+  const selectCity = (key: string) => {
+    setCity(key);
+    if (key && window.matchMedia("(max-width: 767px)").matches) requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   return (
     <div className="corp booking-roster">
@@ -97,6 +106,33 @@ function BookingPage() {
               <SpainRosterMap cities={cities} selected={city} onSelect={selectCity} resetKey={resetKey} />
             </Suspense>
           </ClientOnly>
+          <div ref={panelRef} aria-live="polite" className="mt-5 scroll-mt-24">
+            {keys.length > 0 ? (
+              <div className="rounded-md border border-graphite/20 bg-ivory p-4 md:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div><p className="text-xs font-semibold uppercase opacity-70">Ciudad seleccionada</p><h3 className="display text-xl md:text-2xl">{selectedLabel}</h3><p className="text-sm">{list.length} {list.length === 1 ? "artista disponible" : "artistas disponibles"}{filter !== "Todos" ? ` · ${filter}` : ""}</p></div>
+                  <div className="flex gap-2"><Button variant="outline" onClick={() => setCity("")}>Limpiar selección</Button><Button onClick={reset}>Ver todos los artistas</Button></div>
+                </div>
+                {list.length ? (
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {list.map((a) => (
+                      <li key={a.id} className="flex gap-3 items-center rounded-md border border-graphite/15 p-2 bg-background/5 transition hover:border-graphite/50">
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-sand/40">{a.img && <img src={a.img} alt={`Foto de ${a.name}`} loading="lazy" className="h-full w-full object-cover" />}</div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold truncate">{a.name}</p>
+                          <p className="text-xs opacity-70">{a.style} · {a.city}</p>
+                          <div className="mt-1 flex flex-wrap gap-x-3 text-xs font-semibold">
+                            <Link to="/artistas/$slug" params={{ slug: a.slug }} className="underline underline-offset-2">Ver perfil</Link>
+                            <Link to="/contacto" search={{ type: "booking", artist: a.id }} className="underline underline-offset-2">Solicitar contratación</Link>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-sm">No hay artistas de este estilo en esta ciudad. <button type="button" className="underline font-semibold" onClick={reset}>Restablecer filtros</button></p>}
+              </div>
+            ) : <p className="text-sm font-semibold">Selecciona una ciudad en el mapa para descubrir sus artistas.</p>}
+          </div>
           <p className="mt-3 text-xs opacity-70">Ubicaciones aproximadas del centro de cada ciudad · Datos geográficos: GeoNames (CC BY 4.0).</p>
           {artists !== null && !artists.length && !error && <p role="status" className="mt-5 text-base">Todavía no hay artistas publicados. Puedes solicitar una contratación a BLACKCAPS EXPERIENCE.</p>}
           {cities.some((c) => !c.location) && cityRows.length > 0 && <p className="mt-3 text-sm">Los artistas cuya ciudad no tiene una ubicación verificada siguen disponibles en el listado.</p>}
@@ -113,6 +149,7 @@ function BookingPage() {
                 <span className="text-xs font-semibold uppercase">Filtrar por ciudad</span>
                 <select value={city} onChange={(event) => selectCity(event.target.value)} className="bg-card text-foreground border border-border rounded-md px-4 h-11 w-full sm:min-w-56">
                   <option value="">Todas las ciudades</option>
+                  {city.includes("|") && <option value={city}>{selectedLabel}</option>}
                   {cities.map((c) => <option key={c.key} value={c.key}>{c.name} ({c.count})</option>)}
                 </select>
               </label>

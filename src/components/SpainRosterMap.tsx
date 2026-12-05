@@ -42,18 +42,23 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
 
   useEffect(() => {
     const layers = maps.current.map((map) => L.markerClusterGroup({
-      showCoverageOnHover: false, maxClusterRadius: 45, zoomToBoundsOnClick: true,
+      showCoverageOnHover: false, maxClusterRadius: 45, zoomToBoundsOnClick: false,
       iconCreateFunction: (cluster) => {
         const count = cluster.getAllChildMarkers().reduce((sum, marker) => sum + Number((marker.options as L.MarkerOptions & { artistCount?: number }).artistCount ?? 0), 0);
         return L.divIcon({ className: "roster-marker roster-cluster", html: `<span>${count}</span>`, iconSize: [44, 44] });
       },
+    }).on("clusterclick", (e: L.LeafletEvent) => {
+      const cluster = (e as L.LeafletEvent & { layer: L.MarkerCluster }).layer;
+      const keys = cluster.getAllChildMarkers().map((m: L.Marker) => (m.options as L.MarkerOptions & { cityKey?: string }).cityKey).filter((k: string | undefined): k is string => Boolean(k));
+      onSelectRef.current(keys.join("|"));
     }).addTo(map));
+    const selectedKeys = selected.split("|");
     for (const city of cities) {
       if (!city.location) continue;
       const { lat, lng } = city.location;
       const island = lat < 31 && lng < -12;
-      const icon = L.divIcon({ className: `roster-marker${selected === city.key ? " is-selected" : ""}`, html: `<span>${city.count}</span>`, iconSize: [44, 44], iconAnchor: [22, 22] });
-      const marker = L.marker([lat, lng], { icon, title: `${city.name}: ${city.count} artistas`, alt: `${city.name}: ${city.count} artistas`, artistCount: city.count } as L.MarkerOptions & { artistCount: number });
+      const icon = L.divIcon({ className: `roster-marker${selectedKeys.includes(city.key) ? " is-selected" : ""}`, html: `<span>${city.count}</span>`, iconSize: [44, 44], iconAnchor: [22, 22] });
+      const marker = L.marker([lat, lng], { icon, title: `${city.name}: ${city.count} artistas`, alt: `${city.name}: ${city.count} artistas`, artistCount: city.count, cityKey: city.key, keyboard: true } as L.MarkerOptions & { artistCount: number; cityKey: string });
       const label = document.createElement("span");
       label.textContent = `${city.name} · ${city.count} ${city.count === 1 ? "artista" : "artistas"}`;
       marker.bindTooltip(label, { direction: "top" });
@@ -64,6 +69,7 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
   }, [cities, selected]);
 
   useEffect(() => {
+    if (selected.includes("|")) return;
     const city = cities.find((c) => c.key === selected);
     if (!city?.location) {
       maps.current[0]?.fitBounds(mainlandBounds, { animate: false, padding: [12, 12] });
@@ -90,6 +96,7 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
 
   return (
     <div className="roster-map relative isolate overflow-hidden rounded-md border border-graphite/20">
+      <p className="absolute bottom-2 right-2 z-[500] hidden md:block bg-ivory/95 text-graphite text-xs font-semibold px-3 py-1.5 rounded-sm shadow">Selecciona una ciudad para descubrir sus artistas</p>
       <div ref={mainEl} aria-label="Mapa de España peninsular, Baleares, Ceuta y Melilla" className="h-[420px] md:h-[560px] w-full" />
       {controls(0)}
       <div className="absolute left-3 top-3 z-[500] flex gap-2">
