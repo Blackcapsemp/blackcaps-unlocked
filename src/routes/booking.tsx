@@ -62,6 +62,7 @@ function BookingPage() {
   const styled = useMemo(() => filterRoster(artists ?? [], filter, "", resolve), [artists, filter, resolve]);
   const cities = useMemo(() => groupCities(styled, resolve), [styled, resolve]);
   const mapCities = useMemo(() => withMapPortraits(cities, styled, resolve), [cities, styled, resolve]);
+  const mapArtists = useMemo(() => styled.map((artist) => ({ ...artist, cityKey: cityKey(artist.city, resolve) })), [styled, resolve]);
   const keys = city ? city.split("|") : [];
   const list = keys.length ? styled.filter((a) => keys.includes(cityKey(a.city, resolve))) : styled;
   const selectedNames = keys.map((k) => allCities.find((c) => c.key === k)?.name ?? k);
@@ -71,7 +72,6 @@ function BookingPage() {
   const reset = () => { setCity(""); setFilter("Todos"); setResetKey((key) => key + 1); };
   const selectCity = (key: string) => {
     setCity(key);
-    if (key && window.matchMedia("(max-width: 767px)").matches) requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   return (
@@ -105,7 +105,7 @@ function BookingPage() {
           </div>
           <ClientOnly fallback={<div className="h-[600px] md:h-[560px] bg-sand/30 animate-pulse" />}>
             <Suspense fallback={<div className="h-[600px] md:h-[560px] bg-sand/30 animate-pulse" />}>
-              <SpainRosterMap cities={mapCities} selected={city} onSelect={selectCity} resetKey={resetKey} />
+              <SpainRosterMap cities={mapCities} artists={mapArtists} selected={city} onSelect={selectCity} onViewAll={() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} resetKey={resetKey} />
             </Suspense>
           </ClientOnly>
           <div ref={panelRef} aria-live="polite" className="mt-5 scroll-mt-24">

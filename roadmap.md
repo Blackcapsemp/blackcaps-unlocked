@@ -13,6 +13,7 @@
 - [x] Comprobar ambos botones y la presentación en ordenador y móvil, sin publicar.
 
 # Mapa público de Booking
+- [x] Añadir y verificar mini fichas ancladas sobre el mapa, con enlaces y cierre en escritorio y móvil sin publicar; Barcelona comprobada con el perfil existente, múltiples y agrupaciones con datos locales sin guardar.
 - [x] Mejorar marcadores con fotografías del roster aprobado y comprobar selección, filtros y presentación en escritorio y móvil sin publicar; agrupaciones y múltiples verificados con datos locales de prueba, sin guardar perfiles.
 - [x] Integrar mapa de España e islas con coordenadas locales reales y burbujas de aprobados.
 - [x] Sincronizar ciudad, estilo y listado; mantener contratación existente.

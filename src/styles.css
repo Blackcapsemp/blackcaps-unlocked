@@ -270,5 +270,12 @@
 .roster-map .leaflet-control-attribution { background: var(--ivory); color: var(--graphite); font-size: calc(.7rem * var(--type-scale)); }
 .roster-map .leaflet-control-attribution a { color: var(--graphite); }
 .roster-map .leaflet-tooltip { background: var(--ivory); color: var(--graphite); border-color: var(--graphite); font-size: calc(.875rem * var(--type-scale)); }
+.roster-map .roster-artist-popup .leaflet-popup-content-wrapper { background: var(--ivory); color: var(--graphite); border: 1px solid color-mix(in srgb, var(--graphite) 20%, transparent); border-radius: 6px; box-shadow: 0 8px 28px color-mix(in srgb, var(--ink) 25%, transparent); }
+.roster-map .roster-artist-popup .leaflet-popup-tip { background: var(--ivory); }
+.roster-map .roster-artist-popup .leaflet-popup-content { margin: 12px; width: 280px; max-width: calc(100vw - 88px); font-size: calc(.875rem * var(--type-scale)); line-height: 1.4; }
+.roster-popup-list { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+.roster-map .roster-popup-profile { background: var(--ivory); color: var(--graphite); border-color: var(--graphite); }
+.roster-map .roster-popup-booking { background: var(--graphite); color: var(--corp-white); }
+.roster-map [aria-label="Mapa interactivo de las Islas Canarias"] .roster-popup-list { max-height: 65px; }
 .booking-roster :where(h1,h2,h3,h4) { letter-spacing: 0; }
 @media (prefers-reduced-motion: reduce) { .booking-roster * { scroll-behavior: auto; animation: none; transition: none; } }

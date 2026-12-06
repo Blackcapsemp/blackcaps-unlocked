@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link } from "@tanstack/react-router";
 import L from "leaflet";
 import "leaflet.markercluster";
-import { Hand, Minus, Plus, RotateCcw } from "lucide-react";
+import { Hand, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PortraitCity } from "@/lib/roster-map-portraits";
 
-type Props = { cities: PortraitCity[]; selected: string; onSelect: (key: string) => void; resetKey: number };
+type MapArtist = { id: string; slug: string; name: string; style: string; city: string; cityKey: string; img: string | null };
+type Props = { cities: PortraitCity[]; artists: MapArtist[]; selected: string; onSelect: (key: string) => void; onViewAll: () => void; resetKey: number };
 const mainlandBounds: L.LatLngBoundsExpression = [[35.1, -9.7], [44.2, 4.6]];
 const islandBounds: L.LatLngBoundsExpression = [[27.3, -18.5], [29.7, -13]];
 
-export default function SpainRosterMap({ cities, selected, onSelect, resetKey }: Props) {
+export default function SpainRosterMap({ cities, artists, selected, onSelect, onViewAll, resetKey }: Props) {
   const mainEl = useRef<HTMLDivElement>(null);
   const islandEl = useRef<HTMLDivElement>(null);
   const maps = useRef<L.Map[]>([]);
@@ -19,6 +22,18 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
   selectedRef.current = selected;
   const [touchEnabled, setTouchEnabled] = useState(false);
   const [tileError, setTileError] = useState(false);
+  const clusters = useRef<L.MarkerClusterGroup[]>([]);
+  const popupRef = useRef<L.Popup | null>(null);
+  const [popup, setPopup] = useState<{ host: HTMLElement; artists: MapArtist[]; title: string } | null>(null);
+  const closePopup = () => { maps.current.forEach((map) => map.closePopup()); };
+
+  useEffect(() => {
+    if (!popup) return;
+    const frame = requestAnimationFrame(() => popupRef.current?.update());
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") maps.current.forEach((map) => map.closePopup()); };
+    document.addEventListener("keydown", escape);
+    return () => { cancelAnimationFrame(frame); document.removeEventListener("keydown", escape); };
+  }, [popup]);
 
   useEffect(() => {
     if (!mainEl.current || !islandEl.current) return;
@@ -41,20 +56,31 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
   }, []);
 
   useEffect(() => {
-    const selectedKeys = selected.split("|");
+    const selectedKeys = selectedRef.current.split("|");
+    const openCard = (map: L.Map, location: L.LatLng, keys: string[]) => {
+      maps.current.forEach((instance) => instance.closePopup());
+      const host = document.createElement("div");
+      const card = L.popup({ className: "roster-artist-popup", closeButton: false, closeOnClick: true, autoPan: true, autoPanPadding: [12, 12], maxWidth: Math.min(320, map.getSize().x - 40), minWidth: 220, offset: [0, -20] }).setLatLng(location).setContent(host);
+      card.on("remove", () => { if (popupRef.current === card) { popupRef.current = null; setPopup(null); } });
+      popupRef.current = card;
+      card.openOn(map);
+      setPopup({ host, artists: artists.filter((artist) => keys.includes(artist.cityKey)), title: cities.filter((city) => keys.includes(city.key)).map((city) => city.name).join(", ") });
+      onSelectRef.current(keys.join("|"));
+    };
     const layers = maps.current.map((map) => L.markerClusterGroup({
       showCoverageOnHover: false, maxClusterRadius: 80, zoomToBoundsOnClick: false,
       iconCreateFunction: (cluster) => {
         const children = cluster.getAllChildMarkers();
         const count = children.reduce((sum, marker) => sum + Number((marker.options as L.MarkerOptions & { artistCount?: number }).artistCount ?? 0), 0);
-        const isSelected = children.some((marker) => selectedKeys.includes((marker.options as L.MarkerOptions & { cityKey?: string }).cityKey ?? ""));
+        const isSelected = children.some((marker) => selectedRef.current.split("|").includes((marker.options as L.MarkerOptions & { cityKey?: string }).cityKey ?? ""));
         return L.divIcon({ className: `roster-marker roster-cluster${isSelected ? " is-selected" : ""}`, html: `<span class="roster-marker-face">${count}</span>`, iconSize: [48, 48], iconAnchor: [24, 24] });
       },
     }).on("clusterclick", (e: L.LeafletEvent) => {
       const cluster = (e as L.LeafletEvent & { layer: L.MarkerCluster }).layer;
       const keys = cluster.getAllChildMarkers().map((m: L.Marker) => (m.options as L.MarkerOptions & { cityKey?: string }).cityKey).filter((k: string | undefined): k is string => Boolean(k));
-      onSelectRef.current(keys.join("|"));
+      openCard(map, cluster.getLatLng(), keys);
     }).addTo(map));
+    clusters.current = layers;
     for (const city of cities) {
       if (!city.location) continue;
       const { lat, lng } = city.location;
@@ -93,13 +119,26 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
       const label = document.createElement("span");
       label.textContent = `${city.name} · ${city.count} ${city.count === 1 ? "artista" : "artistas"}`;
       marker.bindTooltip(label, { direction: "top" });
-      marker.on("click", () => onSelectRef.current(city.key));
+      marker.on("click", () => { const map = maps.current[island ? 1 : 0]; if (map) openCard(map, marker.getLatLng(), [city.key]); });
       layers[island ? 1 : 0]?.addLayer(marker);
     }
-    return () => { layers.forEach((layer, i) => maps.current[i]?.removeLayer(layer)); };
-  }, [cities, selected]);
+    return () => { maps.current.forEach((map) => map.closePopup()); layers.forEach((layer, i) => maps.current[i]?.removeLayer(layer)); clusters.current = []; };
+  }, [cities, artists]);
 
   useEffect(() => {
+    const keys = selected.split("|");
+    clusters.current.forEach((layer) => {
+      layer.eachLayer((entry) => {
+        if (!(entry instanceof L.Marker)) return;
+        const key = (entry.options as L.MarkerOptions & { cityKey?: string }).cityKey;
+        const active = Boolean(key && keys.includes(key));
+        entry.getElement()?.classList.toggle("is-selected", active);
+        entry.setZIndexOffset(active ? 1000 : 0);
+      });
+      layer.refreshClusters();
+    });
+    if (!selected) maps.current.forEach((map) => map.closePopup());
+    if (popupRef.current) return;
     if (selected.includes("|")) return;
     const city = cities.find((c) => c.key === selected);
     if (!city?.location) {
@@ -118,7 +157,7 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
     });
   }, [touchEnabled]);
 
-  const controls = (index: number) => (
+  const controls = (index: number) => !popup && (
     <div className="absolute top-3 right-3 z-[500] flex flex-col gap-1">
       <Button variant="default" size="icon" title="Acercar" aria-label={index ? "Acercar Canarias" : "Acercar España"} onClick={() => maps.current[index]?.zoomIn()}><Plus /></Button>
       <Button variant="default" size="icon" title="Alejar" aria-label={index ? "Alejar Canarias" : "Alejar España"} onClick={() => maps.current[index]?.zoomOut()}><Minus /></Button>
@@ -127,10 +166,34 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
 
   return (
     <div className="roster-map relative isolate overflow-hidden rounded-md border border-graphite/20">
+      {popup && createPortal(
+        <div role="dialog" aria-label={`Artistas en ${popup.title}`} className="roster-popup-card">
+          <div className="flex items-center justify-between gap-3 border-b border-graphite/15 pb-2 mb-3">
+            <strong className="text-sm break-words min-w-0">{popup.title}</strong>
+            <Button variant="ghost" size="icon" className="shrink-0 h-8 w-8 text-graphite" aria-label="Cerrar ficha del mapa" onClick={closePopup}><X /></Button>
+          </div>
+          <ul className="roster-popup-list">
+            {popup.artists.map((artist) => <li key={`${artist.cityKey}-${artist.id}`} className="border-b border-graphite/15 pb-3 mb-3 last:border-0 last:mb-0">
+              <div className="flex gap-3 items-center">
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-graphite text-corp-white grid place-items-center font-semibold">
+                  {artist.name.charAt(0)}
+                  {artist.img && <img src={artist.img} alt={`Foto de ${artist.name}`} className="absolute inset-0 h-full w-full object-cover" onError={(event) => { event.currentTarget.hidden = true; }} />}
+                </div>
+                <div className="min-w-0"><strong className="text-base break-words">{artist.name}</strong><div className="text-xs mt-1">{artist.style} · {artist.city}</div></div>
+              </div>
+              <div className="flex flex-wrap gap-2 mt-3">
+                <Button asChild size="sm" variant="outline" className="roster-popup-profile"><Link to="/artistas/$slug" params={{ slug: artist.slug }}>Ver perfil</Link></Button>
+                <Button asChild size="sm" className="roster-popup-booking"><Link to="/contacto" search={{ type: "booking", artist: artist.id }}>Solicitar contratación</Link></Button>
+              </div>
+            </li>)}
+          </ul>
+          {popup.artists.length > 3 && <Button variant="ghost" size="sm" className="w-full text-graphite" onClick={() => { closePopup(); onViewAll(); }}>Ver todos ({popup.artists.length})</Button>}
+        </div>, popup.host,
+      )}
       <p className="absolute bottom-2 right-2 z-[500] hidden md:block bg-ivory/95 text-graphite text-xs font-semibold px-3 py-1.5 rounded-sm shadow">Selecciona una ciudad para descubrir sus artistas</p>
       <div ref={mainEl} aria-label="Mapa de España peninsular, Baleares, Ceuta y Melilla" className="h-[420px] md:h-[560px] w-full" />
       {controls(0)}
-      <div className="absolute left-3 top-3 z-[500] flex gap-2">
+      <div className={`absolute left-3 top-3 z-[500] flex gap-2${popup ? " hidden" : ""}`}>
         <Button size="icon" title="Vista inicial de España" aria-label="Vista inicial de España" onClick={() => { onSelectRef.current(""); maps.current[0]?.fitBounds(mainlandBounds); maps.current[1]?.fitBounds(islandBounds); }}><RotateCcw /></Button>
         <Button size="icon" aria-label="Activar movimiento táctil del mapa" title="Movimiento táctil del mapa" aria-pressed={touchEnabled} onClick={() => setTouchEnabled((value) => !value)}><Hand /></Button>
       </div>
