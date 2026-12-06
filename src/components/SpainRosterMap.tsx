@@ -3,9 +3,9 @@ import L from "leaflet";
 import "leaflet.markercluster";
 import { Hand, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { CityGroup } from "@/lib/roster-cities";
+import type { PortraitCity } from "@/lib/roster-map-portraits";
 
-type Props = { cities: CityGroup[]; selected: string; onSelect: (key: string) => void; resetKey: number };
+type Props = { cities: PortraitCity[]; selected: string; onSelect: (key: string) => void; resetKey: number };
 const mainlandBounds: L.LatLngBoundsExpression = [[35.1, -9.7], [44.2, 4.6]];
 const islandBounds: L.LatLngBoundsExpression = [[27.3, -18.5], [29.7, -13]];
 
@@ -41,24 +41,55 @@ export default function SpainRosterMap({ cities, selected, onSelect, resetKey }:
   }, []);
 
   useEffect(() => {
+    const selectedKeys = selected.split("|");
     const layers = maps.current.map((map) => L.markerClusterGroup({
-      showCoverageOnHover: false, maxClusterRadius: 45, zoomToBoundsOnClick: false,
+      showCoverageOnHover: false, maxClusterRadius: 80, zoomToBoundsOnClick: false,
       iconCreateFunction: (cluster) => {
-        const count = cluster.getAllChildMarkers().reduce((sum, marker) => sum + Number((marker.options as L.MarkerOptions & { artistCount?: number }).artistCount ?? 0), 0);
-        return L.divIcon({ className: "roster-marker roster-cluster", html: `<span>${count}</span>`, iconSize: [44, 44] });
+        const children = cluster.getAllChildMarkers();
+        const count = children.reduce((sum, marker) => sum + Number((marker.options as L.MarkerOptions & { artistCount?: number }).artistCount ?? 0), 0);
+        const isSelected = children.some((marker) => selectedKeys.includes((marker.options as L.MarkerOptions & { cityKey?: string }).cityKey ?? ""));
+        return L.divIcon({ className: `roster-marker roster-cluster${isSelected ? " is-selected" : ""}`, html: `<span class="roster-marker-face">${count}</span>`, iconSize: [48, 48], iconAnchor: [24, 24] });
       },
     }).on("clusterclick", (e: L.LeafletEvent) => {
       const cluster = (e as L.LeafletEvent & { layer: L.MarkerCluster }).layer;
       const keys = cluster.getAllChildMarkers().map((m: L.Marker) => (m.options as L.MarkerOptions & { cityKey?: string }).cityKey).filter((k: string | undefined): k is string => Boolean(k));
       onSelectRef.current(keys.join("|"));
     }).addTo(map));
-    const selectedKeys = selected.split("|");
     for (const city of cities) {
       if (!city.location) continue;
       const { lat, lng } = city.location;
       const island = lat < 31 && lng < -12;
-      const icon = L.divIcon({ className: `roster-marker${selectedKeys.includes(city.key) ? " is-selected" : ""}`, html: `<span>${city.count}</span>`, iconSize: [44, 44], iconAnchor: [22, 22] });
-      const marker = L.marker([lat, lng], { icon, title: `${city.name}: ${city.count} artistas`, alt: `${city.name}: ${city.count} artistas`, artistCount: city.count, cityKey: city.key, keyboard: true } as L.MarkerOptions & { artistCount: number; cityKey: string });
+      const face = document.createElement("span");
+      face.className = "roster-marker-face";
+      const stack = document.createElement("span");
+      stack.className = "roster-portrait-stack";
+      for (const portrait of city.portraits) {
+        const avatar = document.createElement("span");
+        avatar.className = "roster-portrait";
+        avatar.textContent = portrait.name.trim().split(/\s+/).slice(0, 2).map((word) => word.charAt(0)).join("").toUpperCase() || "♪";
+        if (portrait.img) {
+          const image = document.createElement("img");
+          image.src = portrait.img;
+          image.alt = "";
+          image.width = 52;
+          image.height = 52;
+          image.decoding = "async";
+          image.addEventListener("error", () => image.remove(), { once: true });
+          avatar.appendChild(image);
+        }
+        stack.appendChild(avatar);
+      }
+      face.appendChild(stack);
+      if (city.count > 1 || !city.portraits.length) {
+        const count = document.createElement("span");
+        count.className = "roster-portrait-count";
+        count.textContent = String(city.count);
+        face.appendChild(count);
+      }
+      const multiple = city.count > 1;
+      const width = multiple ? 80 : 52;
+      const icon = L.divIcon({ className: `roster-marker roster-photo-marker${multiple ? " is-multiple" : ""}${selectedKeys.includes(city.key) ? " is-selected" : ""}`, html: face, iconSize: [width, 52], iconAnchor: [width / 2, 26] });
+      const marker = L.marker([lat, lng], { icon, title: `${city.name}: ${city.count} artistas`, alt: `${city.name}: ${city.count} artistas`, artistCount: city.count, cityKey: city.key, keyboard: true, zIndexOffset: selectedKeys.includes(city.key) ? 1000 : 0 } as L.MarkerOptions & { artistCount: number; cityKey: string });
       const label = document.createElement("span");
       label.textContent = `${city.name} · ${city.count} ${city.count === 1 ? "artista" : "artistas"}`;
       marker.bindTooltip(label, { direction: "top" });

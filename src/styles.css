@@ -254,14 +254,19 @@
 /* Public roster map; Leaflet panes stay below site navigation. */
 .roster-map .leaflet-container { background: var(--ivory); font-family: var(--font-sans); }
 .roster-map .leaflet-tile-pane { filter: grayscale(1); }
-.roster-marker { border: 2px solid var(--corp-white); border-radius: 50%; background: var(--graphite); color: var(--corp-white); display: grid; place-items: center; font-family: var(--font-sans); font-size: calc(1rem * var(--type-scale)); font-weight: 700; box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 25%, transparent); }
-.roster-marker.is-selected { background: var(--corp-white); color: var(--graphite); border-color: var(--graphite); }
-.roster-marker { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
-.roster-marker:hover, .roster-marker:focus-visible { transform: scale(1.12); outline: 3px solid var(--graphite); outline-offset: 2px; }
-.roster-marker.is-selected { transform: scale(1.15); box-shadow: 0 0 0 4px color-mix(in srgb, var(--graphite) 35%, transparent); }
-.roster-map .leaflet-marker-icon.roster-marker { display: flex; align-items: center; justify-content: center; }
-.roster-marker > span { display: block; position: static; line-height: 1; color: inherit; }
-.roster-cluster { border-style: double; border-width: 4px; }
+.roster-marker { cursor: pointer; font-family: var(--font-sans); font-size: calc(1rem * var(--type-scale)); font-weight: 700; color: var(--corp-white); }
+.roster-marker-face { position: relative; display: grid; place-items: center; width: 100%; height: 100%; line-height: 1; transition: scale .18s ease; }
+.roster-portrait-stack { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.roster-portrait { position: relative; display: grid; place-items: center; flex: 0 0 52px; height: 52px; overflow: hidden; border-radius: 50%; border: 2px solid var(--corp-white); background: var(--graphite); box-shadow: 0 3px 10px color-mix(in srgb, var(--ink) 25%, transparent); }
+.roster-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.roster-photo-marker.is-multiple .roster-portrait { flex-basis: 36px; height: 36px; font-size: calc(.75rem * var(--type-scale)); }
+.roster-photo-marker.is-multiple .roster-portrait + .roster-portrait { margin-left: -14px; }
+.roster-portrait-count { position: absolute; bottom: -2px; right: 0; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 50%; border: 2px solid var(--corp-white); background: var(--graphite); color: var(--corp-white); font-size: calc(.8rem * var(--type-scale)); box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 25%, transparent); }
+.roster-cluster .roster-marker-face { border: 4px double var(--corp-white); border-radius: 50%; background: var(--graphite); box-shadow: 0 3px 10px color-mix(in srgb, var(--ink) 25%, transparent); }
+.roster-marker.is-selected .roster-portrait, .roster-cluster.is-selected .roster-marker-face { outline: 2px solid var(--graphite); outline-offset: 3px; }
+.roster-marker.is-selected .roster-portrait-count, .roster-cluster.is-selected .roster-marker-face { background: var(--corp-white); color: var(--graphite); border-color: var(--graphite); }
+.roster-marker:hover .roster-marker-face, .roster-marker:focus-visible .roster-marker-face { scale: 1.06; }
+.roster-marker:focus-visible { outline: 2px solid var(--graphite); outline-offset: 6px; border-radius: 50%; }
 .roster-map .leaflet-control-attribution { background: var(--ivory); color: var(--graphite); font-size: calc(.7rem * var(--type-scale)); }
 .roster-map .leaflet-control-attribution a { color: var(--graphite); }
 .roster-map .leaflet-tooltip { background: var(--ivory); color: var(--graphite); border-color: var(--graphite); font-size: calc(.875rem * var(--type-scale)); }

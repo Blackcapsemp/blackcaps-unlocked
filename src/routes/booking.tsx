@@ -7,6 +7,7 @@ const SpainRosterMap = lazy(() => import("@/components/SpainRosterMap"));
 import crowd from "@/assets/booking-crowd.jpg";
 import { supabase } from "@/integrations/supabase/client";
 import { ARTIST_STYLES, displayPhotos } from "@/lib/artists";
+import { withMapPortraits } from "@/lib/roster-map-portraits";
 
 export const Route = createFileRoute("/booking")({
   head: () => ({
@@ -60,6 +61,7 @@ function BookingPage() {
   const allCities = useMemo(() => groupCities(artists ?? [], resolve), [artists, resolve]);
   const styled = useMemo(() => filterRoster(artists ?? [], filter, "", resolve), [artists, filter, resolve]);
   const cities = useMemo(() => groupCities(styled, resolve), [styled, resolve]);
+  const mapCities = useMemo(() => withMapPortraits(cities, styled, resolve), [cities, styled, resolve]);
   const keys = city ? city.split("|") : [];
   const list = keys.length ? styled.filter((a) => keys.includes(cityKey(a.city, resolve))) : styled;
   const selectedNames = keys.map((k) => allCities.find((c) => c.key === k)?.name ?? k);
@@ -103,7 +105,7 @@ function BookingPage() {
           </div>
           <ClientOnly fallback={<div className="h-[600px] md:h-[560px] bg-sand/30 animate-pulse" />}>
             <Suspense fallback={<div className="h-[600px] md:h-[560px] bg-sand/30 animate-pulse" />}>
-              <SpainRosterMap cities={cities} selected={city} onSelect={selectCity} resetKey={resetKey} />
+              <SpainRosterMap cities={mapCities} selected={city} onSelect={selectCity} resetKey={resetKey} />
             </Suspense>
           </ClientOnly>
           <div ref={panelRef} aria-live="polite" className="mt-5 scroll-mt-24">
